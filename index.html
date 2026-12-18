@@ -138,6 +138,7 @@
       color: var(--muted);
       min-height: 18px;
       margin-bottom: 14px;
+      word-break: break-word;
     }
     .status.error { color: var(--danger); }
 
@@ -153,7 +154,12 @@
       accent-color: var(--accent);
     }
 
-    .channel-row { margin-bottom: 14px; }
+    .channel-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
 
     .actions {
       display: grid;
@@ -235,6 +241,7 @@
 
     <div class="channel-row">
       <button id="switchStream" class="btn-secondary" type="button">🔁 Наступний потік</button>
+      <a id="directStreamLink" class="btn-secondary" href="https://christmasfm.cdnstream1.com/2547_128.mp3" target="_blank" rel="noopener">🔗 Напряму</a>
     </div>
 
     <div class="actions">
@@ -248,7 +255,7 @@
     </div>
   </div>
 
-  <audio id="audio" preload="none"></audio>
+  <audio id="audio" preload="none" playsinline webkit-playsinline></audio>
 
   <script>
     const CONFIG = {
@@ -261,7 +268,8 @@
       ],
       NOWPLAYING_API: "",
       DONATE_URL: "",
-      POLL_INTERVAL_MS: 15000
+      POLL_INTERVAL_MS: 15000,
+      STREAM_TIMEOUT_MS: 8000
     };
 
     const tg = window.Telegram && window.Telegram.WebApp;
@@ -272,13 +280,4 @@
 
     const audio = document.getElementById("audio");
     const playBtn = document.getElementById("playBtn");
-    const switchStreamBtn = document.getElementById("switchStream");
-    const statusEl = document.getElementById("status");
-    const liveDot = document.getElementById("liveDot");
-    const liveText = document.getElementById("liveText");
-    const trackTitle = document.getElementById("trackTitle");
-    const listenersCount = document.getElementById("listenersCount");
-    const volumeSlider = document.getElementById("volumeSlider");
-    const donateLink = document.getElementById("donateLink");
-    const toggleGreeting = document.getElementById("toggleGreeting");
-    const greetingBox
+    const switchStreamBtn =
