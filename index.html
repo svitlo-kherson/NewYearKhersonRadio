@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>🎄 Новорічне Херсон Радіо</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0b1420;
+      --card: rgba(19, 32, 51, 0.88);
+      --accent: #f5b942;
+      --accent-hover: #ffcb61;
+      --text: #f5f7fa;
+      --muted: #9fb0c7;
+      --danger: #e05d5d;
+      --ok: #38c172;
+      --border: rgba(255, 255, 255, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at top right, rgba(245, 185, 66, 0.14), transparent 40%),
+        radial-gradient(circle at bottom left, rgba(56, 193, 114, 0.12), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 24px 20px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      text-align: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.06);
+      padding: 6px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .dot.live {
+      background: var(--ok);
+      box-shadow: 0 0 10px var(--ok);
+      animation: pulse 1.6s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(0.85); }
+    }
+
+    h1 {
+      font-size: 22px;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    .now-playing {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 20px;
+    }
+
+    .now-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    .track-title {
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.35;
+      word-break: break-word;
+    }
+
+    .listeners {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .play-btn {
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      border: none;
+      background: var(--accent);
+      color: #111827;
+      font-size: 32px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 28px rgba(245, 185, 66, 0.35);
+      transition: transform 0.15s ease, background 0.15s ease;
+      margin-bottom: 14px;
+    }
+    .play-btn:hover { background: var(--accent-hover); transform: scale(1.04); }
+    .play-btn:active { transform: scale(0.96); }
+
+    .status {
+      font-size: 13px;
+      color: var(--muted);
+      min-height: 18px;
+      margin-bottom: 14px;
+    }
+    .status.error { color: var(--danger); }
+
+    .volume-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 10px;
+      margin-bottom: 20px;
+    }
+    .volume-row input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .greeting-box {
+      margin-top: 14px;
+      display: none;
+      text-align: left;
+    }
+    .greeting-box textarea {
+      width: 100%;
+      min-height: 76px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.3);
+      color: var(--text);
+      padding: 10px;
+      font-size: 13px;
+      resize: vertical;
+      margin-bottom: 8px;
+    }
+    .btn-send {
+      width: 100%;
+      background: var(--ok);
+      color: #08120c;
+      border: none;
+      border-radius: 12px;
+      padding: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="badge">
+      <span id="liveDot" class="dot"></span>
+      <span id="liveText">Готовий до ефіру</span>
+    </div>
+
+    <h1>🎄 Новорічне Херсон Радіо</h1>
+    <p class="subtitle">Святкова музика, привітання та гарний настрій 🇺🇦</p>
+
+    <div class="now-playing">
+      <div class="now-label">Зараз звучить</div>
+      <div id="trackTitle" class="track-title">Святковий ефір — підключення потоку…</div>
+      <div id="listenersCount" class="listeners"></div>
+    </div>
+
+    <button id="playBtn" class="play-btn" aria-label="Слухати радіо">▶</button>
+    <div id="status" class="status">Натисни Play, щоб почати прослуховування</div>
+
+    <div class="volume-row">
+      <span>🔈</span>
+      <input id="volumeSlider" type="range" min="0" max="1" step="0.01" value="0.8" />
+      <span>🔊</span>
+    </div>
+
+    <div class="actions">
+      <button id="toggleGreeting" class="btn-secondary">🎤 Привіт</button>
+      <a id="donateLink" class="btn-secondary" href="#" target="_blank" rel="noopener">💰 Підтримати</a>
+    </div>
+
+    <div id="greetingBox" class="greeting-box">
+      <textarea id="greetingInput" maxlength="500" placeholder="Напиши привітання для ведучого (до 500 символів)…"></textarea>
+      <button id="sendGreeting" class="btn-send">Надіслати привітання</button>
+    </div>
+  </div>
+
+  <audio id="audio" preload="none" crossorigin="anonymous"></audio>
+
+  <script>
+    // === НАЛАШТУВАННЯ ===
+    // Заміни на свої реальні HTTPS-посилання, коли підключиш сервер/радіохостинг:
+    const CONFIG = {
+      STREAM_URL: "",        // наприклад: "https://radio.example.com/listen/station/radio.mp3"
+      NOWPLAYING_API: "",    // наприклад: "https://radio.example.com/api/nowplaying/station"
+      DONATE_URL: "",        // наприклад: "https://send.monobank.ua/jar/..."
+      POLL_INTERVAL_MS: 15000
+    };
+
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    const audio = document.getElementById("audio");
+    const playBtn = document.getElementById("playBtn");
+    const statusEl = document.getElementById("status");
+    const liveDot = document.getElementById("liveDot");
+    const liveText = document.getElementById("liveText");
+    const trackTitle = document.getElementById("trackTitle");
+    const listenersCount = document.getElementById("listenersCount");
+    const volumeSlider = document.getElementById("volumeSlider");
+    const donateLink = document.getElementById("donateLink");
+    const toggleGreeting = document.getElementById("toggleGreeting");
+    const greetingBox = document.getElementById("greetingBox");
+    const greetingInput = document.getElementById("greetingInput");
+    const sendGreeting = document.getElementById("sendGreeting");
+
+    audio.volume = parseFloat(volumeSlider.value);
+
+    if (CONFIG.DONATE_URL) {
+      donateLink.href = CONFIG.DONATE_URL;
+    } else {
+      donateLink.addEventListener("click", (e) => {
+        e.preventDefault();
+        setStatus("Посилання для підтримки ще налаштовується.", false);
+      });
+    }
+
+    let isPlaying = false;
+
+    function setStatus(text, isError) {
+      statusEl.textContent = text;
+      statusEl.className = isError ? "status error" : "status";
+    }
+
+    function setLiveState(live, label) {
+      liveDot.className = live ? "dot live" : "dot";
+      liveText.textContent = label;
+    }
+
+    playBtn.addEventListener("click", async () => {
+      if (!CONFIG.STREAM_URL) {
+        setStatus("Посилання на аудіопотік ще не додано в CONFIG.STREAM_URL", true);
+        return;
+      }
+
+      if (!isPlaying) {
+        setStatus("Підключення до ефіру…", false);
+        audio.src = CONFIG.STREAM_URL;
+        try {
+          await audio.play();
+          isPlaying = true;
+          playBtn.textContent = "⏸";
+          setStatus("Відтворення ефіру", false);
+          setLiveState(true, "В ефірі");
+        } catch (err) {
+          setStatus("Не вдалося запустити потік. Перевір HTTPS-посилання.", true);
+          setLiveState(false, "Офлайн");
+        }
+      } else {
+        audio.pause();
+        audio.src = "";
+        isPlaying = false;
+        playBtn.textContent = "▶";
+        setStatus("Пауза", false);
+        setLiveState(false, "Пауза");
+      }
+    });
+
+    volumeSlider.addEventListener("input", () => {
+      audio.volume = parseFloat(volumeSlider.value);
+    });
+
+    async function fetchNowPlaying() {
+      if (!CONFIG.NOWPLAYING_API) {
+        trackTitle.textContent = "Новорічний плейлист (API ще не підключено)";
+        listenersCount.textContent = "";
+        return;
+      }
+      try {
+        const res = await fetch(CONFIG.NOWPLAYING_API);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        const song = data?.now_playing?.song;
+        const text = [song?.artist, song?.title].filter(Boolean).join(" — ") || "Новорічний ефір";
+        const listeners = data?.listeners?.current ?? 0;
+        trackTitle.textContent = text;
+        listenersCount.textContent = `👥 Слухачів онлайн: ${listeners}`;
+        if (!isPlaying) setLiveState(true, "Ефір онлайн");
+      } catch (e) {
+        trackTitle.textContent = "Не вдалося оновити назву треку";
+      }
+    }
+
+    fetchNowPlaying();
+    if (CONFIG.NOWPLAYING_API) {
+      setInterval(fetchNowPlaying, CONFIG.POLL_INTERVAL_MS);
+    }
+
+    toggleGreeting.addEventListener("click", () => {
+      const open = greetingBox.style.display === "block";
+      greetingBox.style.display = open ? "none" : "block";
+    });
+
+    sendGreeting.addEventListener("click", () => {
+      const text = greetingInput.value.trim();
+      if (!text) {
+        setStatus("Напиши текст привітання перед відправкою.", true);
+        return;
+      }
+      if (tg && typeof tg.sendData === "function") {
+        tg.sendData(JSON.stringify({ type: "greeting", text }));
+        greetingInput.value = "";
+        greetingBox.style.display = "none";
+        setStatus("✅ Привітання надіслано ведучому!", false);
+      } else {
+        setStatus("Щоб надіслати привітання, відкрий плеєр через Telegram-бота.", true);
+      }
+    });
+  </script>
+</body>
+</html>
