@@ -231,7 +231,7 @@
     </div>
 
     <button id="playBtn" class="play-btn" type="button" aria-label="Слухати радіо">▶</button>
-    <div id="status" class="status">Натисни Play, щоб почати прослуховування</div>
+    <div id="status" class="status">Натисни Play або «Напряму» для слухання</div>
 
     <div class="volume-row">
       <span>🔈</span>
@@ -269,7 +269,7 @@
       NOWPLAYING_API: "",
       DONATE_URL: "",
       POLL_INTERVAL_MS: 15000,
-      STREAM_TIMEOUT_MS: 8000
+      STREAM_TIMEOUT_MS: 15000
     };
 
     const tg = window.Telegram && window.Telegram.WebApp;
@@ -280,4 +280,285 @@
 
     const audio = document.getElementById("audio");
     const playBtn = document.getElementById("playBtn");
-    const switchStreamBtn =
+    const switchStreamBtn = document.getElementById("switchStream");
+    const directStreamLink = document.getElementById("directStreamLink");
+    const statusEl = document.getElementById("status");
+    const liveDot = document.getElementById("liveDot");
+    const liveText = document.getElementById("liveText");
+    const trackTitle = document.getElementById("trackTitle");
+    const listenersCount = document.getElementById("listenersCount");
+    const volumeSlider = document.getElementById("volumeSlider");
+    const donateLink = document.getElementById("donateLink");
+    const toggleGreeting = document.getElementById("toggleGreeting");
+    const greetingBox = document.getElementById("greetingBox");
+    const greetingInput = document.getElementById("greetingInput");
+    const sendGreeting = document.getElementById("sendGreeting");
+
+    audio.volume = parseFloat(volumeSlider.value);
+
+    if (CONFIG.DONATE_URL) {
+      donateLink.href = CONFIG.DONATE_URL;
+    } else {
+      donateLink.addEventListener("click", (e) => {
+        e.preventDefault();
+        setStatus("Посилання для підтримки ще налаштовується.", false);
+      });
+    }
+
+    let isPlaying = false;
+    let streamIndex = 0;
+    let lastErrorText = "";
+    let playWatchdog = null;
+    let attemptToken = 0;
+
+    function clearWatchdog() {
+      if (playWatchdog) {
+        clearTimeout(playWatchdog);
+        playWatchdog = null;
+      }
+    }
+
+    function setStatus(text, isError) {
+      statusEl.textContent = text;
+      statusEl.className = isError ? "status error" : "status";
+    }
+
+    function setLiveState(live, label) {
+      liveDot.className = live ? "dot live" : "dot";
+      liveText.textContent = label;
+    }
+
+    function describeMediaError() {
+      const code = audio.error?.code;
+      const map = {
+        1: "завантаження перервано",
+        2: "мережева помилка або CORS",
+        3: "помилка декодування потоку",
+        4: "формат або HTTPS-посилання не підтримується"
+      };
+      return map[code] || "невідома помилка медіа";
+    }
+
+    function syncDirectLink() {
+      const current = CONFIG.STREAMS[streamIndex];
+      if (current && current.url) {
+        directStreamLink.href = current.url;
+      }
+    }
+
+    directStreamLink.addEventListener("click", (e) => {
+      const url = directStreamLink.href;
+      if (!url) return;
+      if (tg && typeof tg.openLink === "function") {
+        e.preventDefault();
+        tg.openLink(url);
+      }
+    });
+
+    function updateDefaultTrackLabel() {
+      syncDirectLink();
+      if (!CONFIG.NOWPLAYING_API) {
+        const current = CONFIG.STREAMS[streamIndex];
+        trackTitle.textContent = current ? current.name : "Новорічний плейлист";
+      }
+    }
+
+    function attachAudioDiagnostics() {
+      const events = ["loadstart", "loadedmetadata", "canplay", "playing", "waiting", "stalled", "ended"];
+      events.forEach((ev) => {
+        audio.addEventListener(ev, () => {
+          if (ev === "ended") {
+            isPlaying = false;
+            playBtn.textContent = "▶";
+            setLiveState(false, "Офлайн");
+            setStatus("Потік завершився.", false);
+            return;
+          }
+          if (!isPlaying) return;
+          if (ev === "playing") {
+            clearWatchdog();
+            setLiveState(true, "В ефірі");
+            setStatus(`В ефірі: ${CONFIG.STREAMS[streamIndex]?.name || "потік"}`, false);
+          } else if (ev === "waiting" || ev === "stalled") {
+            setStatus(`Буферизація (${ev}, readyState=${audio.readyState})…`, false);
+          }
+        });
+      });
+    }
+
+    function tryPlayStream(index, token) {
+      const item = CONFIG.STREAMS[index];
+      if (!item || !item.url) return Promise.resolve(false);
+
+      streamIndex = index;
+      updateDefaultTrackLabel();
+      setStatus(`Підключення: ${item.name} (${index + 1}/${CONFIG.STREAMS.length})…`, false);
+
+      clearWatchdog();
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+
+      audio.src = item.url;
+      audio.load();
+
+      return new Promise((resolve) => {
+        let settled = false;
+
+        const cleanup = () => {
+          audio.removeEventListener("playing", onPlaying);
+          audio.removeEventListener("error", onError);
+        };
+
+        const finish = (ok, reason = "") => {
+          if (settled) return;
+          settled = true;
+          clearWatchdog();
+          cleanup();
+          if (token !== attemptToken) {
+            resolve(false);
+            return;
+          }
+          if (!ok && reason) lastErrorText = reason;
+          resolve(ok);
+        };
+
+        const onPlaying = () => {
+          if (token !== attemptToken) return finish(false);
+          isPlaying = true;
+          lastErrorText = "";
+          playBtn.textContent = "⏸";
+          setLiveState(true, "В ефірі");
+          setStatus(`В ефірі: ${item.name}`, false);
+          finish(true);
+        };
+
+        const onError = () => {
+          const code = audio.error?.code || 0;
+          finish(false, `${item.name}: media error code ${code}`);
+        };
+
+        audio.addEventListener("playing", onPlaying, { once: true });
+        audio.addEventListener("error", onError, { once: true });
+
+        playWatchdog = setTimeout(() => {
+          finish(false, `${item.name}: таймаут буфера (${CONFIG.STREAM_TIMEOUT_MS / 1000}с)`);
+        }, CONFIG.STREAM_TIMEOUT_MS);
+
+        audio.play().catch((err) => {
+          const code = audio.error?.code || 0;
+          finish(false, `${item.name}: ${err?.name || "PlayError"} (code ${code})`);
+        });
+      });
+    }
+
+    async function startPlaybackFrom(startIdx) {
+      if (!CONFIG.STREAMS || CONFIG.STREAMS.length === 0) {
+        setStatus("Посилання на аудіопотік ще не додано в CONFIG.STREAMS", true);
+        return;
+      }
+
+      const token = ++attemptToken;
+
+      for (let offset = 0; offset < CONFIG.STREAMS.length; offset++) {
+        if (token !== attemptToken) return;
+        const idx = (startIdx + offset) % CONFIG.STREAMS.length;
+        if (await tryPlayStream(idx, token)) return;
+      }
+
+      if (token !== attemptToken) return;
+      clearWatchdog();
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      isPlaying = false;
+      playBtn.textContent = "▶";
+      const reason = lastErrorText || describeMediaError();
+      setStatus(`Вбудований плеєр не запустився (${reason}). Натисни «Напряму».`, true);
+      setLiveState(false, "Офлайн");
+    }
+
+    playBtn.addEventListener("click", async () => {
+      if (!isPlaying) {
+        await startPlaybackFrom(streamIndex);
+      } else {
+        attemptToken++;
+        clearWatchdog();
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+        isPlaying = false;
+        playBtn.textContent = "▶";
+        setStatus("Пауза", false);
+        setLiveState(false, "Пауза");
+      }
+    });
+
+    switchStreamBtn.addEventListener("click", async () => {
+      const nextIndex = (streamIndex + 1) % CONFIG.STREAMS.length;
+      await startPlaybackFrom(nextIndex);
+    });
+
+    audio.addEventListener("error", () => {
+      if (!isPlaying) return;
+      clearWatchdog();
+      isPlaying = false;
+      playBtn.textContent = "▶";
+      setStatus(`Збій потоку: ${describeMediaError()}`, true);
+      setLiveState(false, "Офлайн");
+    });
+
+    volumeSlider.addEventListener("input", () => {
+      audio.volume = parseFloat(volumeSlider.value);
+    });
+
+    async function fetchNowPlaying() {
+      if (!CONFIG.NOWPLAYING_API) {
+        updateDefaultTrackLabel();
+        listenersCount.textContent = "";
+        return;
+      }
+      try {
+        const res = await fetch(CONFIG.NOWPLAYING_API);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        const song = data?.now_playing?.song;
+        const text = [song?.artist, song?.title].filter(Boolean).join(" — ") || "Новорічний ефір";
+        const listeners = data?.listeners?.current ?? 0;
+        trackTitle.textContent = text;
+        listenersCount.textContent = `👥 Слухачів онлайн: ${listeners}`;
+        if (!isPlaying) setLiveState(true, "Ефір онлайн");
+      } catch (e) {
+        updateDefaultTrackLabel();
+      }
+    }
+
+    attachAudioDiagnostics();
+    fetchNowPlaying();
+    if (CONFIG.NOWPLAYING_API) {
+      setInterval(fetchNowPlaying, CONFIG.POLL_INTERVAL_MS);
+    }
+
+    toggleGreeting.addEventListener("click", () => {
+      const open = greetingBox.style.display === "block";
+      greetingBox.style.display = open ? "none" : "block";
+    });
+
+    sendGreeting.addEventListener("click", () => {
+      const text = greetingInput.value.trim();
+      if (!text) {
+        setStatus("Напиши текст привітання перед відправкою.", true);
+        return;
+      }
+      if (tg && typeof tg.sendData === "function") {
+        tg.sendData(JSON.stringify({ type: "greeting", text }));
+        greetingInput.value = "";
+        greetingBox.style.display = "none";
+        setStatus("✅ Привітання надіслано ведучому!", false);
+      } else {
+        setStatus("Щоб надіслати привітання, відкрий плеєр через Telegram-бота.", true);
+      }
+    });
+  </script>
+</body>
+</html>
