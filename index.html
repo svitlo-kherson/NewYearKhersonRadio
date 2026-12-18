@@ -77,10 +77,7 @@
       50% { opacity: 0.55; transform: scale(0.85); }
     }
 
-    h1 {
-      font-size: 22px;
-      margin-bottom: 6px;
-    }
+    h1 { font-size: 22px; margin-bottom: 6px; }
 
     .subtitle {
       font-size: 13px;
@@ -156,9 +153,7 @@
       accent-color: var(--accent);
     }
 
-    .channel-row {
-      margin-bottom: 14px;
-    }
+    .channel-row { margin-bottom: 14px; }
 
     .actions {
       display: grid;
@@ -182,9 +177,7 @@
       gap: 6px;
       width: 100%;
     }
-    .btn-secondary:hover {
-      background: rgba(255, 255, 255, 0.14);
-    }
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.14); }
 
     .greeting-box {
       margin-top: 14px;
@@ -231,7 +224,7 @@
       <div id="listenersCount" class="listeners"></div>
     </div>
 
-    <button id="playBtn" class="play-btn" aria-label="Слухати радіо">▶</button>
+    <button id="playBtn" class="play-btn" type="button" aria-label="Слухати радіо">▶</button>
     <div id="status" class="status">Натисни Play, щоб почати прослуховування</div>
 
     <div class="volume-row">
@@ -260,30 +253,6 @@
   <script>
     const CONFIG = {
       STREAMS: [
-        {
-          name: "SomaFM Christmas Lounge",
-          url: "https://ice1.somafm.com/christmas-128-mp3"
-        },
-        {
-          name: "SomaFM Xmas in Frisco",
-          url: "https://ice1.somafm.com/xmasinfrisco-128-mp3"
-        },
-        {
-          name: "Sky Radio Christmas (backup)",
-          url: "https://www.mp3streams.nl/zender/sky-radio-christmas/stream/61-mp3-128"
-        }
-      ],
-      NOWPLAYING_API: "",
-      DONATE_URL: "",
-      POLL_INTERVAL_MS: 15000
-    };
-
-    const tg = window.Telegram && window.Telegram.WebApp;
-    if (tg) {
-      tg.ready();
-      tg.expand();
-    }
-
-    const audio = document.getElementById("audio");
-    const playBtn = document.getElementById("playBtn");
-    const switchStreamBtn = document.getElement
+        { name: "Christmas FM Ireland (MP3)", url: "https://christmasfm.cdnstream1.com/2547_128.mp3" },
+        { name: "Christmas FM Ireland (AAC)", url: "https://christmasfm.cdnstream1.com/2547_64.aac" },
+        { name: "Christmas FM Classics", url: "
