@@ -255,4 +255,30 @@
       STREAMS: [
         { name: "Christmas FM Ireland (MP3)", url: "https://christmasfm.cdnstream1.com/2547_128.mp3" },
         { name: "Christmas FM Ireland (AAC)", url: "https://christmasfm.cdnstream1.com/2547_64.aac" },
-        { name: "Christmas FM Classics", url: "
+        { name: "Christmas FM Classics", url: "https://christmasfm.cdnstream1.com/2550_128.mp3" },
+        { name: "SomaFM Christmas Lounge", url: "https://ice1.somafm.com/christmas-128-mp3" },
+        { name: "Sky Radio Christmas (backup)", url: "https://www.mp3streams.nl/zender/sky-radio-christmas/stream/61-mp3-128" }
+      ],
+      NOWPLAYING_API: "",
+      DONATE_URL: "",
+      POLL_INTERVAL_MS: 15000
+    };
+
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    const audio = document.getElementById("audio");
+    const playBtn = document.getElementById("playBtn");
+    const switchStreamBtn = document.getElementById("switchStream");
+    const statusEl = document.getElementById("status");
+    const liveDot = document.getElementById("liveDot");
+    const liveText = document.getElementById("liveText");
+    const trackTitle = document.getElementById("trackTitle");
+    const listenersCount = document.getElementById("listenersCount");
+    const volumeSlider = document.getElementById("volumeSlider");
+    const donateLink = document.getElementById("donateLink");
+    const toggleGreeting = document.getElementById("toggleGreeting");
+    const greetingBox
