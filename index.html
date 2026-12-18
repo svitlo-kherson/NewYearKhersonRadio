@@ -149,11 +149,15 @@
       align-items: center;
       gap: 10px;
       padding: 0 10px;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
     }
     .volume-row input[type="range"] {
       flex: 1;
       accent-color: var(--accent);
+    }
+
+    .channel-row {
+      margin-bottom: 14px;
     }
 
     .actions {
@@ -176,6 +180,7 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
+      width: 100%;
     }
     .btn-secondary:hover {
       background: rgba(255, 255, 255, 0.14);
@@ -235,26 +240,41 @@
       <span>🔊</span>
     </div>
 
+    <div class="channel-row">
+      <button id="switchStream" class="btn-secondary" type="button">🔁 Наступний потік</button>
+    </div>
+
     <div class="actions">
-      <button id="toggleGreeting" class="btn-secondary">🎤 Привіт</button>
+      <button id="toggleGreeting" class="btn-secondary" type="button">🎤 Привіт</button>
       <a id="donateLink" class="btn-secondary" href="#" target="_blank" rel="noopener">💰 Підтримати</a>
     </div>
 
     <div id="greetingBox" class="greeting-box">
       <textarea id="greetingInput" maxlength="500" placeholder="Напиши привітання для ведучого (до 500 символів)…"></textarea>
-      <button id="sendGreeting" class="btn-send">Надіслати привітання</button>
+      <button id="sendGreeting" class="btn-send" type="button">Надіслати привітання</button>
     </div>
   </div>
 
-  <audio id="audio" preload="none" crossorigin="anonymous"></audio>
+  <audio id="audio" preload="none"></audio>
 
   <script>
-    // === НАЛАШТУВАННЯ ===
-    // Заміни на свої реальні HTTPS-посилання, коли підключиш сервер/радіохостинг:
     const CONFIG = {
-      STREAM_URL: "https://www.mp3streams.nl/zender/sky-radio-christmas/stream/61-mp3-128",        // наприклад: "https://radio.example.com/listen/station/radio.mp3"
-      NOWPLAYING_API: "",    // наприклад: "https://radio.example.com/api/nowplaying/station"
-      DONATE_URL: "",        // наприклад: "https://send.monobank.ua/jar/..."
+      STREAMS: [
+        {
+          name: "SomaFM Christmas Lounge",
+          url: "https://ice1.somafm.com/christmas-128-mp3"
+        },
+        {
+          name: "SomaFM Xmas in Frisco",
+          url: "https://ice1.somafm.com/xmasinfrisco-128-mp3"
+        },
+        {
+          name: "Sky Radio Christmas (backup)",
+          url: "https://www.mp3streams.nl/zender/sky-radio-christmas/stream/61-mp3-128"
+        }
+      ],
+      NOWPLAYING_API: "",
+      DONATE_URL: "",
       POLL_INTERVAL_MS: 15000
     };
 
@@ -266,120 +286,4 @@
 
     const audio = document.getElementById("audio");
     const playBtn = document.getElementById("playBtn");
-    const statusEl = document.getElementById("status");
-    const liveDot = document.getElementById("liveDot");
-    const liveText = document.getElementById("liveText");
-    const trackTitle = document.getElementById("trackTitle");
-    const listenersCount = document.getElementById("listenersCount");
-    const volumeSlider = document.getElementById("volumeSlider");
-    const donateLink = document.getElementById("donateLink");
-    const toggleGreeting = document.getElementById("toggleGreeting");
-    const greetingBox = document.getElementById("greetingBox");
-    const greetingInput = document.getElementById("greetingInput");
-    const sendGreeting = document.getElementById("sendGreeting");
-
-    audio.volume = parseFloat(volumeSlider.value);
-
-    if (CONFIG.DONATE_URL) {
-      donateLink.href = CONFIG.DONATE_URL;
-    } else {
-      donateLink.addEventListener("click", (e) => {
-        e.preventDefault();
-        setStatus("Посилання для підтримки ще налаштовується.", false);
-      });
-    }
-
-    let isPlaying = false;
-
-    function setStatus(text, isError) {
-      statusEl.textContent = text;
-      statusEl.className = isError ? "status error" : "status";
-    }
-
-    function setLiveState(live, label) {
-      liveDot.className = live ? "dot live" : "dot";
-      liveText.textContent = label;
-    }
-
-    playBtn.addEventListener("click", async () => {
-      if (!CONFIG.STREAM_URL) {
-        setStatus("Посилання на аудіопотік ще не додано в CONFIG.STREAM_URL", true);
-        return;
-      }
-
-      if (!isPlaying) {
-        setStatus("Підключення до ефіру…", false);
-        audio.src = CONFIG.STREAM_URL;
-        try {
-          await audio.play();
-          isPlaying = true;
-          playBtn.textContent = "⏸";
-          setStatus("Відтворення ефіру", false);
-          setLiveState(true, "В ефірі");
-        } catch (err) {
-          setStatus("Не вдалося запустити потік. Перевір HTTPS-посилання.", true);
-          setLiveState(false, "Офлайн");
-        }
-      } else {
-        audio.pause();
-        audio.src = "";
-        isPlaying = false;
-        playBtn.textContent = "▶";
-        setStatus("Пауза", false);
-        setLiveState(false, "Пауза");
-      }
-    });
-
-    volumeSlider.addEventListener("input", () => {
-      audio.volume = parseFloat(volumeSlider.value);
-    });
-
-    async function fetchNowPlaying() {
-      if (!CONFIG.NOWPLAYING_API) {
-        trackTitle.textContent = "Новорічний плейлист (API ще не підключено)";
-        listenersCount.textContent = "";
-        return;
-      }
-      try {
-        const res = await fetch(CONFIG.NOWPLAYING_API);
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const data = await res.json();
-        const song = data?.now_playing?.song;
-        const text = [song?.artist, song?.title].filter(Boolean).join(" — ") || "Новорічний ефір";
-        const listeners = data?.listeners?.current ?? 0;
-        trackTitle.textContent = text;
-        listenersCount.textContent = `👥 Слухачів онлайн: ${listeners}`;
-        if (!isPlaying) setLiveState(true, "Ефір онлайн");
-      } catch (e) {
-        trackTitle.textContent = "Не вдалося оновити назву треку";
-      }
-    }
-
-    fetchNowPlaying();
-    if (CONFIG.NOWPLAYING_API) {
-      setInterval(fetchNowPlaying, CONFIG.POLL_INTERVAL_MS);
-    }
-
-    toggleGreeting.addEventListener("click", () => {
-      const open = greetingBox.style.display === "block";
-      greetingBox.style.display = open ? "none" : "block";
-    });
-
-    sendGreeting.addEventListener("click", () => {
-      const text = greetingInput.value.trim();
-      if (!text) {
-        setStatus("Напиши текст привітання перед відправкою.", true);
-        return;
-      }
-      if (tg && typeof tg.sendData === "function") {
-        tg.sendData(JSON.stringify({ type: "greeting", text }));
-        greetingInput.value = "";
-        greetingBox.style.display = "none";
-        setStatus("✅ Привітання надіслано ведучому!", false);
-      } else {
-        setStatus("Щоб надіслати привітання, відкрий плеєр через Telegram-бота.", true);
-      }
-    });
-  </script>
-</body>
-</html>
+    const switchStreamBtn = document.getElement
